@@ -31,4 +31,4 @@ data class TeacherEvent(
 )
 
 /** What the student asked for with the on-screen buttons (there is no voice input). */
-enum class HelpKind { GUIDE, CAUSE, PART_FUNCTION, CHECK, EXAMPLE, SIMPLER, EXPERT, QUESTION, MUTE, UNMUTE, REPEAT, STOP, SOLUTION }
+enum class HelpKind { GUIDE, CAUSE, PART_FUNCTION, CHECK, EXAMPLE, SIMPLER, EXPERT, QUESTION, MUTE, UNMUTE, REPEAT, STOP, SOLUTION, ANSWER }

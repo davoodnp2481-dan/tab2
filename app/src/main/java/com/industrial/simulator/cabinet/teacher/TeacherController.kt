@@ -20,6 +20,8 @@ data class TeacherUiState(
     val engineLabel: String = "",
     val smartReady: Boolean = false,
     val smartNote: String = "",
+    /** A question was asked and the learner may type an answer. */
+    val awaitingAnswer: Boolean = false,
 )
 
 /**
@@ -44,7 +46,7 @@ class TeacherController(
         data class Snap(val s: CircuitSnapshot) : In()
         data class Probe(val id: Int?, val t: String?, val hot: Boolean) : In()
         data class Assess(val checks: List<CheckSnap>, val hints: Int, val lesson: String?) : In()
-        data class Help(val kind: HelpKind, val selected: Int?, val external: ((Int) -> String?)?) : In()
+        data class Help(val kind: HelpKind, val selected: Int?, val external: ((Int) -> String?)?, val text: String? = null) : In()
         object Start : In()
         object Tick : In()
     }
@@ -108,6 +110,9 @@ class TeacherController(
             else -> inbox.trySend(In.Help(kind, selectedPart, external))
         }
     }
+
+    /** The learner typed an answer to the teacher's question (no speech recognition; plain text). */
+    fun answer(text: String) { inbox.trySend(In.Help(HelpKind.ANSWER, null, null, text)) }
 
     /** Speak a text the screen already has (e.g. the lesson introduction) through the same single voice. */
     fun say(text: String, tone: Tone = Tone.FRIENDLY, priority: Priority = Priority.DIRECT) {
@@ -179,7 +184,8 @@ class TeacherController(
     }
 
     private suspend fun help(m: In.Help) {
-        val r = brain.onHelp(m.kind, snap, uiState.value.diagnoses, profileFor(snap?.lessonId), m.selected, m.external)
+        val r = brain.onHelp(m.kind, snap, uiState.value.diagnoses, profileFor(snap?.lessonId), m.selected, m.external, m.text)
+        uiState.value = uiState.value.copy(awaitingAnswer = brain.awaitingAnswer)
         if (r.text.isNotBlank()) deliver(r) else setAvatar(AvatarState.LISTENING)
     }
 

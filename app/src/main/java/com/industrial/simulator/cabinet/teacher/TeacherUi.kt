@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -158,7 +162,7 @@ fun TeacherPanel(
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(
-            modifier = modifier.padding(8.dp).width(if (open) 300.dp else 64.dp),
+            modifier = modifier.padding(8.dp).width(if (open) 270.dp else 64.dp),
             shape = RoundedCornerShape(18.dp),
             color = Color(0xF2FFFFFF),
             tonalElevation = 6.dp,
@@ -168,43 +172,45 @@ fun TeacherPanel(
                 Box(Modifier.clickable { open = true }.padding(4.dp), contentAlignment = Alignment.Center) {
                     TeacherAvatar(state, ui.speaking, 52.dp)
                 }
-            } else Column(Modifier.padding(10.dp)) {
+            } else Column(Modifier.padding(8.dp).heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TeacherAvatar(state, ui.speaking, 46.dp)
+                    TeacherAvatar(state, ui.speaking, 40.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        Text("استاد مدارآزما", fontSize = 14.sp)
+                        Text("استاد مدارآزما", fontSize = 13.sp)
                         Text(if (cfg.muted) AvatarState.MUTED.fa else state.fa, fontSize = 11.sp, color = avatarColor(state))
                     }
-                    IconButton({ open = false }) { Icon(Icons.Filled.ExpandLess, "جمع کردن") }
+                    IconButton({ controller.stopSpeaking() }, Modifier.size(36.dp)) { Icon(Icons.Filled.Stop, "توقف گفتار", tint = if (ui.speaking) Color(0xFFD32F2F) else Color.Gray) }
+                    IconButton({ controller.request(HelpKind.REPEAT) }, Modifier.size(36.dp)) { Icon(Icons.Filled.Replay, "تکرار توضیح") }
+                    IconButton({ open = false }, Modifier.size(36.dp)) { Icon(Icons.Filled.ExpandLess, "جمع کردن") }
                 }
                 if (ui.lastText.isNotBlank()) {
                     Text(
-                        ui.lastText, fontSize = 13.sp, lineHeight = 20.sp, textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF1F5F9)).padding(8.dp).verticalScroll(rememberScrollState()),
+                        ui.lastText, fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFF1F5F9)).padding(8.dp),
                     )
                 }
-                ui.voiceNotice?.let { Text(it, fontSize = 11.sp, color = Color(0xFFB26A00), modifier = Modifier.padding(bottom = 4.dp)) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ controller.stopSpeaking() }) { Icon(Icons.Filled.Stop, "توقف گفتار", tint = if (ui.speaking) Color(0xFFD32F2F) else Color.Gray) }
-                    IconButton({ controller.request(HelpKind.REPEAT) }) { Icon(Icons.Filled.Replay, "تکرار توضیح") }
-                    IconButton({ details = true }, enabled = ui.diagnoses.isNotEmpty()) { Icon(Icons.Filled.Info, "جزئیات خطا") }
-                    IconButton({ controller.request(if (cfg.muted) HelpKind.UNMUTE else HelpKind.MUTE) }) {
+                ui.voiceNotice?.let { Text(it, fontSize = 10.sp, color = Color(0xFFB26A00), modifier = Modifier.padding(bottom = 2.dp)) }
+                if (ui.awaitingAnswer) {
+                    var typed by remember { mutableStateOf("") }
+                    OutlinedTextField(
+                        typed, { typed = it }, Modifier.fillMaxWidth(),
+                        label = { Text("پاسخ تو (تایپ کن)", fontSize = 11.sp) },
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp), maxLines = 3,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button({ if (typed.isNotBlank()) { controller.answer(typed); typed = "" } }, Modifier.weight(1f), enabled = typed.isNotBlank()) { Text("ثبت پاسخ", fontSize = 12.sp) }
+                        TextButton({ controller.request(HelpKind.GUIDE) }) { Text("جواب را بگو", fontSize = 12.sp) }
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ details = true }, Modifier.size(36.dp), enabled = ui.diagnoses.isNotEmpty()) { Icon(Icons.Filled.Info, "جزئیات خطا") }
+                    IconButton({ controller.request(if (cfg.muted) HelpKind.UNMUTE else HelpKind.MUTE) }, Modifier.size(36.dp)) {
                         Icon(if (cfg.muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, "سکوت")
                     }
-                    IconButton(onSettings) { Icon(Icons.Filled.Settings, "تنظیمات استاد") }
-                }
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    QUICK.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            row.forEach { (label, kind) ->
-                                AssistChip(
-                                    onClick = { controller.request(kind, selectedPart, external) },
-                                    label = { Text(label, fontSize = 11.sp) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
+                    IconButton(onSettings, Modifier.size(36.dp)) { Icon(Icons.Filled.Settings, "تنظیمات استاد") }
+                    QUICK.forEach { (label, kind) ->
+                        AssistChip(onClick = { controller.request(kind, selectedPart, external) }, label = { Text(label, fontSize = 11.sp) })
                     }
                 }
             }

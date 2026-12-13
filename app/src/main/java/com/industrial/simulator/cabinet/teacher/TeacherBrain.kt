@@ -24,6 +24,18 @@ class TeacherBrain(
     private var lastTopic: String? = null
     private var lastDiag: Diagnosis? = null
     private var pendingAnswer: String? = null
+    val awaitingAnswer: Boolean get() = pendingAnswer != null
+
+    /** Fraction of the key words of [expected] that appear (by 4-letter stem) in the learner's typed [given] answer. */
+    internal fun answerScore(given: String, expected: String): Float {
+        val stop = setOf("است", "این", "که", "برای", "را", "با", "از", "به", "در", "یک", "هم", "یا", "باید", "می", "شود", "های", "تا")
+        fun words(s: String) = KnowledgeBase.normalize(s).split(' ').filter { it.length >= 3 && it !in stop }
+        val key = words(expected).distinct()
+        val got = words(given)
+        if (key.isEmpty() || got.isEmpty()) return 0f
+        val hit = key.count { k -> got.any { g -> g == k || (minOf(g.length, k.length) >= 4 && g.take(4) == k.take(4)) } }
+        return hit.toFloat() / key.size
+    }
     private var lastText: String? = null
     private var lastHighlights: List<HighlightTarget> = emptyList()
     private var motorPraisedRun = false
@@ -199,12 +211,23 @@ class TeacherBrain(
     // ---- direct requests (buttons) ------------------------------------------------------------------------------
 
     /** [external] = the existing troubleshooting tutor of the lessons, used when a hidden fault was injected. */
-    fun onHelp(kind: HelpKind, snap: CircuitSnapshot?, diags: List<Diagnosis>, lesson: LessonProfile?, selectedPart: Int? = null, external: ((Int) -> String?)? = null): TeacherResponse {
+    fun onHelp(kind: HelpKind, snap: CircuitSnapshot?, diags: List<Diagnosis>, lesson: LessonProfile?, selectedPart: Int? = null, external: ((Int) -> String?)? = null, userText: String? = null): TeacherResponse {
         val lv = level()
         fun direct(text: String, reaction: Reaction, topic: String? = null, d: Diagnosis? = null, mode: TeachMode? = null, tone: Tone = Tone.FRIENDLY, hl: List<HighlightTarget> = d?.highlights.orEmpty()) =
             gate(TeacherResponse(true, reaction, text, lv, tone, Priority.DIRECT, eventType = EventType.HELP_REQUESTED, highlights = hl, diagnosis = d, topic = topic, mode = mode, direct = true, key = "help:$kind"))
         val actionable = diags.filter { it.cls != DiagClass.INFO }
         val top = actionable.firstOrNull()
+        if (kind == HelpKind.ANSWER) {
+            val a = pendingAnswer ?: return direct("الان سؤالی از تو نپرسیده‌ام. اگه خواستی، دکمهٔ «یک سؤال از من بپرس» رو بزن.", Reaction.ANSWER)
+            pendingAnswer = null
+            val ratio = answerScore(userText.orEmpty(), a)
+            val verdict = when {
+                ratio >= 0.5f -> "آفرین، پاسخت درسته."
+                ratio >= 0.2f -> "نزدیک شدی، ولی کامل نیست."
+                else -> "پاسخت با جواب درست فرق داشت، ناراحت نباش."
+            }
+            return direct("$verdict ${dialogue.say("answer_intro")} $a", Reaction.ANSWER, lastTopic, tone = if (ratio >= 0.5f) Tone.ENCOURAGING else Tone.FRIENDLY)
+        }
         pendingAnswer?.let { a ->
             if (kind == HelpKind.GUIDE || kind == HelpKind.EXAMPLE || kind == HelpKind.CAUSE) { pendingAnswer = null; return direct(dialogue.say("answer_intro") + " " + a, Reaction.ANSWER, lastTopic) }
         }
@@ -272,6 +295,7 @@ class TeacherBrain(
                 if (t == null || q == null) direct(dialogue.say("nothing_to_ask"), Reaction.ANSWER)
                 else { pickedQuestions += t; pendingAnswer = q.second; lastTopic = t; direct(q.first, Reaction.QUESTION, t) }
             }
+            HelpKind.ANSWER -> TeacherResponse.silent("answer")
             HelpKind.MUTE -> direct(dialogue.say("muted_on"), Reaction.ANSWER)
             HelpKind.UNMUTE -> direct(dialogue.say("muted_off"), Reaction.ANSWER)
             HelpKind.REPEAT -> lastText?.let { direct(it, Reaction.ANSWER, lastTopic, hl = lastHighlights) } ?: direct(dialogue.say("repeat_none"), Reaction.ANSWER)
