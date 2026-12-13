@@ -46,6 +46,18 @@ object LessonProfiles {
         link("MCB1", "2", "STOP", "11", "start_stop"),
         link("STOP", "12", "START", "13", "start_stop"),
         link("START", "14", "CONTACTOR", "A1", "contactor"),
+        // These two links make the contactor NO auxiliary contact electrically parallel with START.
+        link("CONTACTOR", "13", "STOP", "12", "self_hold"),
+        link("CONTACTOR", "14", "CONTACTOR", "A1", "self_hold"),
+        link("CONTACTOR", "A2", "NBAR", "*", "phase_neutral"),
+    )
+    private val thermal = listOf(
+        link("GLAND", "L", "MCB1", "1", "phase_neutral"),
+        link("MCB1", "2", "THERMAL", "95", "thermal"),
+        link("THERMAL", "96", "STOP", "11", "thermal"),
+        link("STOP", "12", "START", "13", "start_stop"),
+        link("START", "14", "CONTACTOR", "A1", "contactor"),
+        // The NO auxiliary contact bridges the same two nodes as the START button.
         link("CONTACTOR", "13", "STOP", "12", "self_hold"),
         link("CONTACTOR", "14", "CONTACTOR", "A1", "self_hold"),
         link("CONTACTOR", "A2", "NBAR", "*", "phase_neutral"),
@@ -58,7 +70,7 @@ object LessonProfiles {
         val (links, topics, strict) = when (lesson) {
             Lesson.JOG -> Triple(base, listOf("contactor", "start_stop", "no_nc"), true)
             Lesson.HOLD -> Triple(hold, listOf("self_hold", "start_stop", "no_nc"), true)
-            Lesson.THERMAL -> Triple(hold, listOf("thermal", "self_hold", "protection_circuits"), true)
+            Lesson.THERMAL -> Triple(thermal, listOf("thermal", "self_hold", "protection_circuits"), true)
             Lesson.STATIONS -> Triple(loose, listOf("stations", "start_stop", "self_hold"), false)
             Lesson.INTERLOCK -> Triple(loose, listOf("interlock", "no_nc", "forward_reverse"), false)
         }

@@ -158,7 +158,10 @@ class TeacherController(
 
     private fun refreshDiagnoses() {
         val s = snap ?: return
-        val d = TeacherDiagnostic.analyze(s, observer.context)
+        val profile = profileFor(s.lessonId)
+        val d = (TeacherDiagnostic.analyze(s, observer.context) + listOfNotNull(profile?.audit(s)))
+            .distinctBy { it.id }
+            .sortedWith(compareByDescending<Diagnosis> { it.severity }.thenByDescending { it.confidence })
         if (d.map { it.id } != uiState.value.diagnoses.map { it.id }) uiState.value = uiState.value.copy(diagnoses = d)
     }
 
@@ -206,7 +209,7 @@ class TeacherController(
                 if (current != null) {
                     appendLine("وضعیت واقعی آزمایشگاه:")
                     appendLine("درس: ${current.lessonId ?: "طراحی آزاد"}؛ تعداد قطعات: ${current.parts.size}؛ تعداد سیم‌ها: ${current.wires.size}؛ شبیه‌سازی: ${if (current.sim?.running == true) "در حال اجرا" else "متوقف"}.")
-                    current.selectedPartId?.let { id -> current.part(id)?.let { p -> appendLine("قطعه انتخاب‌شده: ${p.title}، نوع ${p.kind}، شناسه ${p.id}، ترمینال‌ها: ${p.terminals.joinToString("، ")}.") } }
+                    current.selectedPartId?.let { id -> current.part(id)?.let { p -> appendLine("قطعه انتخاب‌شده: ${p.title}، نوع ${p.kind}، ترمینال‌ها: ${p.terminals.joinToString("، ")}.") } }
                     if (current.wires.isNotEmpty()) {
                         appendLine("اتصالات فعلی (حداکثر 40 مورد):")
                         current.wires.take(40).forEach { w ->

@@ -127,8 +127,8 @@ class TeacherObserver(private val clock: () -> Long = System::currentTimeMillis,
             val expectedEnd = if (pt == "*") "یکی از ترمینال‌های شینه" else "ترمینال $pt"
             return Diagnosis("mismatch:${w.key}", "اتصال غیرمعمول", "ترمینال $t ${p.title}", id, p.title, t,
                 "این سیم با نقشهٔ همین درس سازگار نیست.",
-                listOf("ترمینال $t قطعهٔ ${p.title} باید به $expectedEnd قطعهٔ ${c.title(pid)} (شناسه $pid) برسد؛ اما اکنون به ترمینال $ot قطعهٔ ${q.title} (شناسه ${q.id}) وصل شده است."), 0.4f,
-                "این سیم اشتباه را جدا کن. سپس فقط ترمینال $t قطعهٔ ${p.title} را به $expectedEnd قطعهٔ ${c.title(pid)} (شناسه $pid) وصل کن.",
+                listOf("ترمینال $t قطعهٔ ${p.title} باید به $expectedEnd قطعهٔ ${c.title(pid)} برسد؛ اما اکنون به ترمینال $ot قطعهٔ ${q.title} وصل شده است."), 0.4f,
+                "این سیم اشتباه را جدا کن. سپس فقط ترمینال $t قطعهٔ ${p.title} را به $expectedEnd قطعهٔ ${c.title(pid)} وصل کن.",
                 "در مدار فرمان، شمارهٔ ترمینال تعیین می‌کند کنتاکت در کدام بخش مدار قرار بگیرد؛ وصل کردن دو قطعه با ترمینال اشتباه می‌تواند منطق مدار را عوض کند.",
                 "به شماره‌ها دقت کن: ترمینال $t از ${p.title} باید به $expectedEnd از ${c.title(pid)} برسد، نه به ترمینال $ot از ${q.title}.",
                 Severity.NOTICE, DiagClass.MISTAKE, KnowledgeBase.topicOfPart(p.kind), listOf(HighlightTarget.Terminal(id, t)))

@@ -39,14 +39,34 @@ data class LessonProfile(
     /** First step not done yet, in lesson order. */
     fun next(s: CircuitSnapshot): ExpectedLink? { val d = done(s); return expected.withIndex().firstOrNull { it.index !in d }?.value }
 
+    /** A concise audit finding for a strict lesson: never declare completion while a required link is absent. */
+    fun audit(s: CircuitSnapshot): Diagnosis? {
+        if (!strict) return null
+        val missing = next(s) ?: return null
+        val a = id(s, missing.a)?.let(s::part) ?: return null
+        val b = id(s, missing.b)?.let(s::part) ?: return null
+        val aTerm = if (missing.at == "*") "ترمینال آزاد" else missing.at
+        val bTerm = if (missing.bt == "*") "ترمینال آزاد" else missing.bt
+        val sentence = "اتصال لازم برقرار نیست: ${a.title}، ترمینال $aTerm باید به ${b.title}، ترمینال $bTerm وصل باشد."
+        return Diagnosis(
+            id = "lesson_missing:${id}:${missing.a.kind}:${missing.at}:${missing.b.kind}:${missing.bt}",
+            title = "مدار هنوز کامل نیست", location = sentence,
+            partId = a.id, partTitle = a.title, terminal = missing.at,
+            cause = sentence, evidence = listOf("نقشهٔ درس این اتصال را لازم می‌داند، اما دو ترمینال هنوز در یک شبکهٔ سیم‌کشی نیستند."),
+            confidence = 0.99f, fix = sentence,
+            lesson = "در این مرحله فقط همین دو نقطه را به هم وصل کن؛ سپس دوباره مدار را بررسی می‌کنیم.",
+            hint = "از ترمینال ${aTerm} قطعهٔ ${a.title} مسیر را تا ${b.title} دنبال کن.",
+            severity = Severity.NOTICE, cls = DiagClass.INCOMPLETE, topic = missing.topic,
+            highlights = listOf(HighlightTarget.Terminal(a.id, missing.at))
+        )
+    }
+
     /** A deterministic, terminal-level instruction generated only from this lesson's approved wiring map. */
     fun describe(link: ExpectedLink, s: CircuitSnapshot): String {
         val a = id(s, link.a)?.let(s::part)
         val b = id(s, link.b)?.let(s::part)
         if (a == null || b == null) return "برای این مرحله، قطعات موردنیاز درس هنوز در تابلو قرار نگرفته‌اند."
-        val left = if (link.at == "*") "یکی از ترمینال‌های آزاد شینه" else "ترمینال ${link.at}"
-        val right = if (link.bt == "*") "یکی از ترمینال‌های شینه" else "ترمینال ${link.bt}"
-        val base = "سیم این مرحله باید فقط از $left ${a.title} (شناسه ${a.id}) به $right ${b.title} (شناسه ${b.id}) برود."
+        val base = "این مرحله: ترمینال ${link.at} از ${a.title} را به ترمینال ${link.bt} از ${b.title} وصل کن."
         val clarification = when {
             link.topic == "self_hold" && link.a.kind == "CONTACTOR" && link.at == "13" ->
                 " این پایه، ورودی کنتاکت کمکی باز است؛ آن را به A1 بوبین وصل نکن. پایهٔ ۱۴ کنتاکت کمکی به نقطهٔ A1 می‌رود تا ۱۳-۱۴ موازی شستی استارت باشد."
@@ -54,7 +74,14 @@ data class LessonProfile(
                 " این پایه، خروجی کنتاکت کمکی است و با ترمینال A1 هم‌نقطه می‌شود؛ پایهٔ ۱۳ به نقطهٔ بعد از استپ متصل است."
             else -> ""
         }
-        return base + clarification
+        val parallel = if (link.topic == "self_hold") {
+            val start = s.partsOf("START").firstOrNull()
+            val contactor = s.partsOf("CONTACTOR").getOrNull(link.a.index)
+            if (start != null && contactor != null)
+                " هدف این است که کنتاکت باز ۱۳-۱۴ کنتاکتور دقیقاً موازی شستی استارت باشد؛ یعنی ۱۳ کنتاکتور به نقطهٔ ورودی استارت و ۱۴ آن به نقطهٔ خروجی استارت وصل شود. این دو اتصال یک مسیر موازی می‌سازند."
+            else ""
+        } else ""
+        return base + clarification + parallel
     }
 
     /** The expected steps a wire is about: both ends belong to the same step. */
