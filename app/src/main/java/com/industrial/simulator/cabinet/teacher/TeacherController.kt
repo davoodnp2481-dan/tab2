@@ -95,7 +95,7 @@ class TeacherController(
     /** Cabinet or simulation changed. Identical simulation frames are skipped before they reach the worker. */
     fun onSnapshot(s: CircuitSnapshot) {
         val sig = s.sim?.signature ?: 0
-        if (sig == lastSimSignature && snap != null && snap?.parts == s.parts && snap?.wires == s.wires) return
+        if (sig == lastSimSignature && snap != null && snap?.parts == s.parts && snap?.wires == s.wires && snap?.selectedPartId == s.selectedPartId && snap?.lessonId == s.lessonId) return
         lastSimSignature = sig
         inbox.trySend(In.Snap(s))
     }
@@ -198,11 +198,30 @@ class TeacherController(
         var r = r0
         val cfg = settings.value
         // optional rewording by the local model; critical messages stay deterministic and instant
-        if (cfg.mode == EngineMode.SMART && llm?.isReady == true && r.priority.rank >= Priority.DIRECT.rank && r.reaction != Reaction.GREETING) {
+        if (cfg.mode == EngineMode.SMART && llm?.isReady == true && r.priority.rank >= Priority.DIRECT.rank &&
+            r.reaction != Reaction.GREETING && r.diagnosis == null && r.highlights.isEmpty()) {
             val level = brain.level()
-            val prompt = TeacherPrompt.build(r, memory.profile(), level, emptyList(), r.topic?.let { knowledge.explain(it, level)?.text })
+            val context = buildString {
+                val current = snap
+                if (current != null) {
+                    appendLine("وضعیت واقعی آزمایشگاه:")
+                    appendLine("درس: ${current.lessonId ?: "طراحی آزاد"}؛ تعداد قطعات: ${current.parts.size}؛ تعداد سیم‌ها: ${current.wires.size}؛ شبیه‌سازی: ${if (current.sim?.running == true) "در حال اجرا" else "متوقف"}.")
+                    current.selectedPartId?.let { id -> current.part(id)?.let { p -> appendLine("قطعه انتخاب‌شده: ${p.title}، نوع ${p.kind}، شناسه ${p.id}، ترمینال‌ها: ${p.terminals.joinToString("، ")}.") } }
+                    if (current.wires.isNotEmpty()) {
+                        appendLine("اتصالات فعلی (حداکثر 40 مورد):")
+                        current.wires.take(40).forEach { w ->
+                            appendLine("${current.title(w.a)} ${w.at} به ${current.title(w.b)} ${w.bt}${if (w.broken) " (قطع‌شده)" else ""}.")
+                        }
+                    }
+                    val related = r.diagnosis?.partId?.let(current::part)
+                    if (related != null) appendLine("قطعه مرتبط با تشخیص: ${related.title}؛ ترمینال‌های واقعی: ${related.terminals.joinToString("، ")}.")
+                    if (current.sim?.faults?.isNotEmpty() == true) appendLine("گزارش شبیه‌ساز: ${current.sim.faults.take(3).joinToString("؛ ") { it.message }}")
+                    if (r.diagnosis != null) appendLine("تشخیص فقط بر اساس شواهد پیوست‌شده معتبر است؛ اطلاعاتی خارج از آن نساز.")
+                }
+            }
+            val prompt = TeacherPrompt.build(r, memory.profile(), level, emptyList(), r.topic?.let { knowledge.explain(it, level)?.text }, context)
             val out = withTimeoutOrNull(8000) { llm.generate(prompt, 160) }
-            TeacherPrompt.guard(out, r.text + " " + (r.topic?.let { knowledge.explain(it, level)?.text } ?: ""))?.let { r = r.copy(text = it) }
+            TeacherPrompt.guard(out, r.text + " " + (r.topic?.let { knowledge.explain(it, level)?.text } ?: ""), TeacherPrompt.tokens(context))?.let { r = r.copy(text = it) }
         }
         show(r)
         setAvatar(when (r.tone) { Tone.ALERT -> AvatarState.WARNING; Tone.ENCOURAGING -> AvatarState.ENCOURAGING; else -> AvatarState.EXPLAINING })

@@ -39,6 +39,24 @@ data class LessonProfile(
     /** First step not done yet, in lesson order. */
     fun next(s: CircuitSnapshot): ExpectedLink? { val d = done(s); return expected.withIndex().firstOrNull { it.index !in d }?.value }
 
+    /** A deterministic, terminal-level instruction generated only from this lesson's approved wiring map. */
+    fun describe(link: ExpectedLink, s: CircuitSnapshot): String {
+        val a = id(s, link.a)?.let(s::part)
+        val b = id(s, link.b)?.let(s::part)
+        if (a == null || b == null) return "برای این مرحله، قطعات موردنیاز درس هنوز در تابلو قرار نگرفته‌اند."
+        val left = if (link.at == "*") "یکی از ترمینال‌های آزاد شینه" else "ترمینال ${link.at}"
+        val right = if (link.bt == "*") "یکی از ترمینال‌های شینه" else "ترمینال ${link.bt}"
+        val base = "سیم این مرحله باید فقط از $left ${a.title} (شناسه ${a.id}) به $right ${b.title} (شناسه ${b.id}) برود."
+        val clarification = when {
+            link.topic == "self_hold" && link.a.kind == "CONTACTOR" && link.at == "13" ->
+                " این پایه، ورودی کنتاکت کمکی باز است؛ آن را به A1 بوبین وصل نکن. پایهٔ ۱۴ کنتاکت کمکی به نقطهٔ A1 می‌رود تا ۱۳-۱۴ موازی شستی استارت باشد."
+            link.topic == "self_hold" && link.a.kind == "CONTACTOR" && link.at == "14" ->
+                " این پایه، خروجی کنتاکت کمکی است و با ترمینال A1 هم‌نقطه می‌شود؛ پایهٔ ۱۳ به نقطهٔ بعد از استپ متصل است."
+            else -> ""
+        }
+        return base + clarification
+    }
+
     /** The expected steps a wire is about: both ends belong to the same step. */
     fun stepsOf(s: CircuitSnapshot, w: WireSnap): List<ExpectedLink> = expected.filter { l ->
         val a = id(s, l.a); val b = id(s, l.b)

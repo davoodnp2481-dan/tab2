@@ -34,6 +34,10 @@ class TeacherObserver(private val clock: () -> Long = System::currentTimeMillis,
         val now = clock()
         if (old == null) { satisfied = profileFor(cur.lessonId)?.done(cur).orEmpty(); return emptyList() }
         val out = ArrayList<TeacherEvent>()
+        if (old.selectedPartId != cur.selectedPartId && cur.selectedPartId != null) {
+            val selected = cur.part(cur.selectedPartId)
+            if (selected != null) out += ev(EventType.PART_SELECTED, now, selected, meta = mapOf("title" to selected.title, "kind" to selected.kind))
+        }
         diffParts(old, cur, now, out)
         diffWires(old, cur, now, out)
         diffSim(old, cur, now, out)
@@ -120,10 +124,13 @@ class TeacherObserver(private val clock: () -> Long = System::currentTimeMillis,
             if (partners.isEmpty()) continue
             if (partners.any { (pid, pt) -> if (pt == "*") true else n.same(oid, ot, pid, pt) }) continue
             val (pid, pt) = partners.first()
+            val expectedEnd = if (pt == "*") "یکی از ترمینال‌های شینه" else "ترمینال $pt"
             return Diagnosis("mismatch:${w.key}", "اتصال غیرمعمول", "ترمینال $t ${p.title}", id, p.title, t,
-                "این سیم با روش معمول این درس فرق دارد و ممکن است درست نباشد.",
-                listOf("در این درس ترمینال $t ${p.title} معمولاً به ${c.title(pid)} ${if (pt == "*") "" else pt} وصل می‌شود، نه ${q.title} $ot"), 0.4f,
-                "مسیر فاز را از ابتدا دوباره دنبال کن.", "ترتیب قرار گرفتن قطعات در مسیر فرمان مهم است.", "ابتدا این قسمت را بررسی کن: ترمینال $t ${p.title} به کجا باید برسد؟",
+                "این سیم با نقشهٔ همین درس سازگار نیست.",
+                listOf("ترمینال $t قطعهٔ ${p.title} باید به $expectedEnd قطعهٔ ${c.title(pid)} (شناسه $pid) برسد؛ اما اکنون به ترمینال $ot قطعهٔ ${q.title} (شناسه ${q.id}) وصل شده است."), 0.4f,
+                "این سیم اشتباه را جدا کن. سپس فقط ترمینال $t قطعهٔ ${p.title} را به $expectedEnd قطعهٔ ${c.title(pid)} (شناسه $pid) وصل کن.",
+                "در مدار فرمان، شمارهٔ ترمینال تعیین می‌کند کنتاکت در کدام بخش مدار قرار بگیرد؛ وصل کردن دو قطعه با ترمینال اشتباه می‌تواند منطق مدار را عوض کند.",
+                "به شماره‌ها دقت کن: ترمینال $t از ${p.title} باید به $expectedEnd از ${c.title(pid)} برسد، نه به ترمینال $ot از ${q.title}.",
                 Severity.NOTICE, DiagClass.MISTAKE, KnowledgeBase.topicOfPart(p.kind), listOf(HighlightTarget.Terminal(id, t)))
         }
         return null

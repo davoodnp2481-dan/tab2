@@ -197,8 +197,8 @@ class TeacherBrain(
         memory.recordSuccess(e.metadata["topic"] ?: "wiring_method")
         val now = clock()
         if (now - (spokenAt["praise"] ?: 0L) < rules.praiseGapMs) return TeacherResponse.silent("praise_cooldown", e.eventType)
-        val next = if (snap != null && lesson != null && lv == Level.BASIC) lesson.next(snap)?.let { snap.part(snap.partsOf(it.b.kind).getOrNull(it.b.index)?.id)?.title } else null
-        val text = if (next != null) dialogue.say("praise_next", mapOf("next" to next)) else dialogue.say("praise_step")
+        val next = if (snap != null && lesson != null && lv == Level.BASIC) lesson.next(snap)?.let { lesson.describe(it, snap) } else null
+        val text = if (next != null) "آفرین، این اتصال درست انجام شد. مرحلهٔ بعد: $next" else dialogue.say("praise_step")
         return gate(TeacherResponse(true, Reaction.PRAISE, text, lv, Tone.ENCOURAGING, Priority.PRAISE, eventType = e.eventType, key = "praise"))
     }
 
@@ -246,8 +246,11 @@ class TeacherBrain(
                     snap != null && lesson != null && lesson.next(snap) != null -> {
                         val l = lesson.next(snap)!!
                         val t = snap.partsOf(l.b.kind).getOrNull(l.b.index)
-                        direct("مرحلهٔ بعد: ${snap.title(snap.partsOf(l.a.kind).getOrNull(l.a.index)?.id ?: 0)} را به ${t?.title ?: "قطعهٔ بعدی"} وصل کن. " + (if (lv == Level.BASIC) "اگه لازم شد با دکمهٔ راهنمایی بیشتر می‌گم." else ""),
-                            Reaction.HINT, l.topic, hl = listOfNotNull(t?.let { HighlightTarget.Part(it.id) }))
+                        val exact = lesson.describe(l, snap)
+                        direct("مرحلهٔ بعد: $exact هیچ ترمینال دیگری را به‌جای این دو نقطه انتخاب نکن." +
+                            (if (lv == Level.BASIC) " اگر خواستی، دلیل این اتصال را هم توضیح می‌دهم." else ""),
+                            Reaction.HINT, l.topic, hl = listOfNotNull(t?.let { HighlightTarget.Part(it.id) },
+                                snap.partsOf(l.a.kind).getOrNull(l.a.index)?.let { HighlightTarget.Part(it.id) }))
                     }
                     else -> direct(dialogue.say("no_diag"), Reaction.HINT)
                 }

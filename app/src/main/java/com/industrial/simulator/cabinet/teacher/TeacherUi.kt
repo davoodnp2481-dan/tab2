@@ -1,5 +1,8 @@
 package com.industrial.simulator.cabinet.teacher
 
+import android.content.Intent
+import android.speech.tts.TextToSpeech
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
@@ -249,6 +252,7 @@ private fun DiagnosisDialog(d: Diagnosis?, onSolution: () -> Unit, onClose: () -
 
 @Composable
 fun TeacherSettingsDialog(runtime: TeacherRuntime, controller: TeacherController?, onClose: () -> Unit) {
+    val context = LocalContext.current
     val cfg by runtime.settings.config.collectAsState()
     val ui = controller?.ui?.collectAsState()?.value
     var confirmClear by remember { mutableStateOf(false) }
@@ -313,10 +317,15 @@ fun TeacherSettingsDialog(runtime: TeacherRuntime, controller: TeacherController
                             FilterChip(cfg.voiceId == "auto", { upd { it.copy(voiceId = "auto") } }, { Text("خودکار", fontSize = 11.sp) })
                             voices.forEach { v -> FilterChip(cfg.voiceId == v.id, { upd { it.copy(voiceId = v.id) } }, { Text(v.id, fontSize = 11.sp) }) }
                         }
-                        if (voices.isEmpty()) Text(
-                            "هیچ بستهٔ صدای عصبی نصب نیست؛ از صدای فارسی سیستم استفاده می‌شود. راهنمای نصب: assets/teacher/voices/README_fa.txt",
+                        Text(
+                            "صدای عصبی فارسی هنوز داخل برنامه قرار نگرفته است؛ گفتار فعلی از موتور تبدیل متن به گفتار گوشی استفاده می‌کند.",
                             fontSize = 11.sp, color = Color(0xFF455A64),
                         )
+                        TextButton(onClick = {
+                            runCatching { context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
+                                .onFailure { importMsg = "صفحهٔ نصب صدا باز نشد؛ از تنظیمات گوشی، بخش تبدیل متن به گفتار را باز کن." }
+                        }) { Text("مدیریت و نصب دادهٔ صدای فارسی گوشی") }
+                        Text("اگر فارسی در فهرست زبان‌ها نبود، موتور TTS دیگری که از فارسی پشتیبانی کند باید نصب شود. پس از نصب، برنامه را کامل ببند و دوباره اجرا کن.", fontSize = 10.sp, color = Color(0xFF455A64))
                         Divider()
                         Text("مدل‌های زبانی آفلاین (.gguf)", fontSize = 13.sp)
                         val models = runtime.models.models()
