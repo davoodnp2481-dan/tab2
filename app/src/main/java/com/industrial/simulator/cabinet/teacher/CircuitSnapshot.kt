@@ -42,6 +42,8 @@ data class CircuitSnapshot(
     val lessonId: String? = null,
     /** A hidden fault was injected for the troubleshooting exercise. */
     val troubleshooting: Boolean = false,
+    /** Currently selected component in the cabinet UI, if any. */
+    val selectedPartId: Int? = null,
 ) {
     fun part(id: Int?) = parts.firstOrNull { it.id == id }
     fun partsOf(kind: String) = parts.filter { it.kind == kind }.sortedBy { it.id }

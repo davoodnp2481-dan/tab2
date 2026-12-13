@@ -16,7 +16,14 @@ interface LocalLanguageModel {
 
 object TeacherPrompt {
     /** Everything the model may say comes from here; the model is told to use nothing else. */
-    fun build(r: TeacherResponse, profile: LearningProfile, level: Level, recent: List<String>, knowledgeText: String?): String = buildString {
+    fun build(
+        r: TeacherResponse,
+        profile: LearningProfile,
+        level: Level,
+        recent: List<String>,
+        knowledgeText: String?,
+        circuitContext: String? = null,
+    ): String = buildString {
         appendLine("تو «استاد مدار» هستی، یک مربی صمیمی و دقیق برق صنعتی. فقط به فارسی محاوره‌ای و ساده جواب بده.")
         appendLine("قوانین: فقط از اطلاعات زیر استفاده کن. هیچ ترمینال، قطعه یا عدد جدیدی نساز. اگر اطمینان کم است از «احتمالاً» استفاده کن. حداکثر سه جمله.")
         appendLine("سطح هنرجو: ${level.fa}. تعداد مدارهای موفق: ${profile.completed}.")
@@ -26,6 +33,11 @@ object TeacherPrompt {
             appendLine("راه‌حل: ${d.fix}. سرنخ: ${d.hint}.")
         }
         if (knowledgeText != null) appendLine("دانش مرتبط: $knowledgeText")
+        if (!circuitContext.isNullOrBlank()) {
+            appendLine("زمینهٔ واقعی مدار (تنها مرجع مجاز برای نام قطعه و ترمینال):")
+            appendLine(circuitContext)
+            appendLine("اگر اتصال یا ترمینال در این زمینه ثبت نشده، حدس نزن و از هنرجو بخواه تصویر/وضعیت مدار را بررسی کند.")
+        }
         appendLine("حالت پاسخ: ${when (r.mode) { TeachMode.HINT -> "فقط یک سرنخ بده و جواب نهایی را نگو"; TeachMode.TEACH -> "مفهوم را توضیح بده"; TeachMode.SOLVE -> "محل خطا و روش اصلاح را بگو"; null -> "کوتاه و دوستانه" }}.")
         if (recent.isNotEmpty()) appendLine("این جمله‌ها را تکرار نکن: ${recent.takeLast(3).joinToString(" | ")}")
         appendLine("متن پایهٔ آماده (می‌توانی روان‌تر بازنویسی کنی ولی معنا را عوض نکن): ${r.text}")

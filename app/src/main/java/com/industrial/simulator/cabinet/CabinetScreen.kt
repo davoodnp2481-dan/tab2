@@ -158,12 +158,12 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     val tParts = remember(cab) { cab.toTeacherParts() }
     val tWires = remember(cab) { cab.toTeacherWires() }
     val tFault = remember(cab) { cab.wires.any { it.broken } || cab.items.any { it.dead } }
-    LaunchedEffect(teacher, tParts, tWires, tFault, result, live, pressed, lesson) {
+    LaunchedEffect(teacher, tParts, tWires, tFault, result, live, pressed, lesson, sel) {
         val sim = result
         teacher?.onSnapshot(CircuitSnapshot(
             parts = tParts, wires = tWires,
             sim = if (live && sim != null) sim.toTeacherSim(true, pressed) else if (live) SimSnap(true, pressed = pressed) else null,
-            lessonId = lesson?.name, troubleshooting = tFault,
+            lessonId = lesson?.name, troubleshooting = tFault, selectedPartId = sel,
         ))
     }
     LaunchedEffect(probe) {
